@@ -5,6 +5,8 @@
 
 #define SUBGHZ_PROTOCOL_FAAC_SLH_NAME "Faac SLH"
 
+// subghz_protocol_decoder_faac_slh_get_variant_name() is declared in public_api.h, so the Sub-GHz FAP can import it
+
 typedef struct SubGhzProtocolDecoderFaacSLH SubGhzProtocolDecoderFaacSLH;
 typedef struct SubGhzProtocolEncoderFaacSLH SubGhzProtocolEncoderFaacSLH;
 

@@ -1,8 +1,11 @@
 #pragma once
 
 #include "base.h"
+#include "public_api.h"
 
 #define SUBGHZ_PROTOCOL_CAME_NAME "CAME"
+
+// subghz_protocol_came_get_variant_name() is declared in public_api.h, so the Sub-GHz FAP can import it
 
 typedef struct SubGhzProtocolDecoderCame SubGhzProtocolDecoderCame;
 typedef struct SubGhzProtocolEncoderCame SubGhzProtocolEncoderCame;
