@@ -17,6 +17,19 @@
 #define MYNEWT_VAL_BLE_ATT_SVR_READ_MULT    (0)
 #define MYNEWT_VAL_BLE_ATT_SVR_SIGNED_WRITE (0)
 
+/* GATT client procedures nothing in the glue calls. */
+#define MYNEWT_VAL_BLE_GATT_DISC_CHR_UUID   (0)
+#define MYNEWT_VAL_BLE_GATT_DISC_SVC_UUID   (0)
+#define MYNEWT_VAL_BLE_GATT_FIND_INC_SVCS   (0)
+#define MYNEWT_VAL_BLE_GATT_NOTIFY_MULTIPLE (0)
+#define MYNEWT_VAL_BLE_GATT_READ_LONG       (0)
+#define MYNEWT_VAL_BLE_GATT_READ_MULT       (0)
+#define MYNEWT_VAL_BLE_GATT_READ_MULT_VAR   (0)
+#define MYNEWT_VAL_BLE_GATT_READ_UUID       (0)
+#define MYNEWT_VAL_BLE_GATT_SIGNED_WRITE    (0)
+#define MYNEWT_VAL_BLE_GATT_WRITE_LONG      (0)
+#define MYNEWT_VAL_BLE_GATT_WRITE_RELIABLE  (0)
+
 /* Pair like the stock stack: PIN on screen, bonded, SC allowed. */
 #define MYNEWT_VAL_BLE_SM_BONDING        (1)
 #define MYNEWT_VAL_BLE_SM_MITM           (1)
