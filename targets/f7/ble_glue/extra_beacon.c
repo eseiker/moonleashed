@@ -2,12 +2,9 @@
 #include <nimble_glue.h>
 #include "gap.h"
 
-#include <ble/ble.h>
 #include <furi.h>
 
 #define TAG "BleExtraBeacon"
-
-#define GAP_MS_TO_SCAN_INTERVAL(x) ((uint16_t)((x) / 0.625))
 
 // AN5289: 4.7, in order to use flash controller interval must be at least 25ms + advertisement, which is 30 ms
 // Since we don't use flash controller anymore interval can be lowered to 20ms
@@ -83,44 +80,27 @@ bool gap_extra_beacon_start(void) {
     if(extra_beacon.extra_beacon_state != GapExtraBeaconStateStopped) {
         return false;
     }
-    // Without NimBLE or the stock GAP nothing runs the beacon
-    if(!nimble_glue_is_started() && gap_get_state() == GapStateUninitialized) {
+    if(!nimble_glue_is_started()) {
         return false;
     }
 
     FURI_LOG_I(TAG, "Starting");
     furi_mutex_acquire(extra_beacon.state_mutex, FuriWaitForever);
     const GapExtraBeaconConfig* config = &extra_beacon.last_config;
-    if(nimble_glue_is_started()) {
-        // The additional beacon was a CPU2 host feature; NimBLE runs it instead
-        if(!nimble_glue_beacon_start(
-               extra_beacon.extra_beacon_data,
-               extra_beacon.extra_beacon_data_len,
-               config->min_adv_interval_ms,
-               config->max_adv_interval_ms,
-               config->adv_channel_map,
-               config->address_type == GapAddressTypePublic,
-               config->address)) {
-            FURI_LOG_E(TAG, "Failed to start");
-            furi_mutex_release(extra_beacon.state_mutex);
-            return false;
-        }
-    } else {
-        tBleStatus status = aci_gap_additional_beacon_start(
-            GAP_MS_TO_SCAN_INTERVAL(config->min_adv_interval_ms),
-            GAP_MS_TO_SCAN_INTERVAL(config->max_adv_interval_ms),
-            (uint8_t)config->adv_channel_map,
-            config->address_type,
-            config->address,
-            (uint8_t)config->adv_power_level);
-        if(status) {
-            FURI_LOG_E(TAG, "Failed to start: 0x%x", status);
-            furi_mutex_release(extra_beacon.state_mutex);
-            return false;
-        }
+    // The additional beacon was a CPU2 host feature; NimBLE runs it instead
+    if(!nimble_glue_beacon_start(
+           extra_beacon.extra_beacon_data,
+           extra_beacon.extra_beacon_data_len,
+           config->min_adv_interval_ms,
+           config->max_adv_interval_ms,
+           config->adv_channel_map,
+           config->address_type == GapAddressTypePublic,
+           config->address)) {
+        FURI_LOG_E(TAG, "Failed to start");
+        furi_mutex_release(extra_beacon.state_mutex);
+        return false;
     }
     extra_beacon.extra_beacon_state = GapExtraBeaconStateStarted;
-    gap_emit_ble_beacon_status_event(true);
     furi_mutex_release(extra_beacon.state_mutex);
 
     return true;
@@ -135,18 +115,8 @@ bool gap_extra_beacon_stop(void) {
 
     FURI_LOG_I(TAG, "Stopping");
     furi_mutex_acquire(extra_beacon.state_mutex, FuriWaitForever);
-    if(nimble_glue_is_started()) {
-        nimble_glue_beacon_stop();
-    } else {
-        tBleStatus status = aci_gap_additional_beacon_stop();
-        if(status) {
-            FURI_LOG_E(TAG, "Failed to stop: 0x%x", status);
-            furi_mutex_release(extra_beacon.state_mutex);
-            return false;
-        }
-    }
+    nimble_glue_beacon_stop();
     extra_beacon.extra_beacon_state = GapExtraBeaconStateStopped;
-    gap_emit_ble_beacon_status_event(false);
     furi_mutex_release(extra_beacon.state_mutex);
 
     return true;
@@ -156,7 +126,7 @@ bool gap_extra_beacon_set_data(const uint8_t* data, uint8_t length) {
     furi_check(extra_beacon.state_mutex);
     furi_check(data);
     furi_check(length <= EXTRA_BEACON_MAX_DATA_SIZE);
-    if(!nimble_glue_is_started() && gap_get_state() == GapStateUninitialized) {
+    if(!nimble_glue_is_started()) {
         return false;
     }
 
@@ -166,16 +136,7 @@ bool gap_extra_beacon_set_data(const uint8_t* data, uint8_t length) {
     }
     extra_beacon.extra_beacon_data_len = length;
 
-    if(nimble_glue_is_started()) {
-        nimble_glue_beacon_set_data(data, length);
-    } else {
-        tBleStatus status = aci_gap_additional_beacon_set_data(length, data);
-        if(status) {
-            FURI_LOG_E(TAG, "Failed updating adv data: %d", status);
-            furi_mutex_release(extra_beacon.state_mutex);
-            return false;
-        }
-    }
+    nimble_glue_beacon_set_data(data, length);
     furi_mutex_release(extra_beacon.state_mutex);
 
     return true;

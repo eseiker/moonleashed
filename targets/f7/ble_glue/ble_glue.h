@@ -61,12 +61,6 @@ typedef void (
 /** Initialize start core2 and initialize transport */
 void ble_glue_init(void);
 
-/** Start Core2 Radio stack
- *
- * @return     true on success
- */
-bool ble_glue_start(void);
-
 void ble_glue_stop(void);
 
 /** Is core2 alive and at least FUS is running

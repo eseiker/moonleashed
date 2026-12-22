@@ -9,7 +9,7 @@
 #define GAP_KEY_SIZE      (0x10)
 
 /*
- * GAP helpers - background thread that handles BLE GAP events and advertising.
+ * GAP types that profiles and the BT API share. NimBLE runs the GAP itself.
  */
 
 #ifdef __cplusplus
@@ -91,22 +91,6 @@ typedef struct {
     // Identity Root key. Used for resolving RPAs, if configured
     uint8_t irk[GAP_KEY_SIZE];
 } GapRootSecurityKeys;
-
-bool gap_init(
-    GapConfig* config,
-    const GapRootSecurityKeys* root_keys,
-    GapEventCallback on_event_cb,
-    void* context);
-
-void gap_start_advertising(void);
-
-void gap_stop_advertising(void);
-
-GapState gap_get_state(void);
-
-void gap_thread_stop(void);
-
-void gap_emit_ble_beacon_status_event(bool active);
 
 #ifdef __cplusplus
 }

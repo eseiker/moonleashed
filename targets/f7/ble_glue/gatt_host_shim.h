@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <furi_ble/gatt.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,6 +39,13 @@ bool ble_gatt_host_shim_has_hid(void);
 /** Put services added or removed since the last call on the air. Drops the
  *  link and re-advertises, like a stock profile change. No-op if none. */
 void ble_gatt_host_shim_commit(void);
+
+/** Set, and notify or indicate, a value shorter than its characteristic's
+ *  maximum. Only for services the host runs, false for the static ones. */
+bool ble_gatt_host_shim_set_value(
+    const BleGattCharacteristicInstance* char_instance,
+    const uint8_t* data,
+    uint16_t len);
 
 #ifdef __cplusplus
 }

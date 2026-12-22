@@ -10,14 +10,6 @@
 
 #define TAG "GattChar"
 
-#define GATT_MIN_READ_KEY_SIZE (10)
-
-#ifdef BLE_GATT_STRICT
-#define ble_gatt_strict_crash(message) furi_crash(message)
-#else
-#define ble_gatt_strict_crash(message)
-#endif
-
 #define SHIM_HANDLE_FIRST (0x0100)
 #define SHIM_REF_MAX      (8)
 
@@ -175,7 +167,7 @@ static uint16_t dyn_flags(uint8_t props, uint8_t security) {
 }
 
 void ble_gatt_host_shim_set(const BleGattHostShim* new_shim) {
-    // Profile services register event handlers; gap_init normally sets this up
+    // Profile services register event handlers
     if(new_shim) ble_event_dispatcher_init();
     if(!dyn_tables_mutex) dyn_tables_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     dyn_gatt_set_hooks(DYN_GATT_OWNER_SHIM, new_shim ? &dyn_hooks : NULL);
@@ -320,91 +312,23 @@ void ble_gatt_characteristic_init(
         char_descriptor,
         sizeof(BleGattCharacteristicParams));
 
-    if(shim) {
-        shim_characteristic_init(svc_handle, char_descriptor, char_instance);
-        return;
-    }
-
-    uint16_t char_data_size = 0;
-    if(char_descriptor->data_prop_type == FlipperGattCharacteristicDataFixed) {
-        char_data_size = char_descriptor->data.fixed.length;
-    } else if(char_descriptor->data_prop_type == FlipperGattCharacteristicDataCallback) {
-        char_descriptor->data.callback.fn(
-            char_descriptor->data.callback.context, NULL, &char_data_size);
-    }
-
-    tBleStatus status = aci_gatt_add_char(
-        svc_handle,
-        char_descriptor->uuid_type,
-        &char_descriptor->uuid,
-        char_data_size,
-        char_descriptor->char_properties,
-        char_descriptor->security_permissions,
-        char_descriptor->gatt_evt_mask,
-        GATT_MIN_READ_KEY_SIZE,
-        char_descriptor->is_variable,
-        &char_instance->handle);
-    if(status) {
-        FURI_LOG_E(TAG, "Failed to add %s char: %d", char_descriptor->name, status);
-        ble_gatt_strict_crash("Failed to add characteristic");
-    }
-
-    char_instance->descriptor_handle = 0;
-    if((status == 0) && char_descriptor->descriptor_params) {
-        uint8_t const* char_data = NULL;
-        const BleGattCharacteristicDescriptorParams* char_data_descriptor =
-            char_descriptor->descriptor_params;
-        bool release_data = char_data_descriptor->data_callback.fn(
-            char_data_descriptor->data_callback.context, &char_data, &char_data_size);
-
-        status = aci_gatt_add_char_desc(
-            svc_handle,
-            char_instance->handle,
-            char_data_descriptor->uuid_type,
-            &char_data_descriptor->uuid,
-            char_data_descriptor->max_length,
-            char_data_size,
-            char_data,
-            char_data_descriptor->security_permissions,
-            char_data_descriptor->access_permissions,
-            char_data_descriptor->gatt_evt_mask,
-            GATT_MIN_READ_KEY_SIZE,
-            char_data_descriptor->is_variable,
-            &char_instance->descriptor_handle);
-        if(status) {
-            FURI_LOG_E(TAG, "Failed to add %s char descriptor: %d", char_descriptor->name, status);
-            ble_gatt_strict_crash("Failed to add characteristic descriptor");
-        }
-        if(release_data) {
-            free((void*)char_data);
-        }
-    }
+    shim_characteristic_init(svc_handle, char_descriptor, char_instance);
 }
 
 void ble_gatt_characteristic_delete(
     uint16_t svc_handle,
     BleGattCharacteristicInstance* char_instance) {
-    if(shim) {
-        int chr_id = dyn_chr_find(char_instance);
-        if(chr_id >= 0) {
-            dyn_gatt_char_remove(chr_id);
-            dyn_tables_lock();
-            for(size_t i = 0; i < COUNT_OF(dyn_chrs); i++) {
-                if(dyn_chrs[i].inst == char_instance) dyn_chrs[i].inst = NULL;
-            }
-            dyn_tables_unlock();
-        } else {
-            shim_ref_take(char_instance->handle, true);
+    UNUSED(svc_handle);
+    int chr_id = dyn_chr_find(char_instance);
+    if(chr_id >= 0) {
+        dyn_gatt_char_remove(chr_id);
+        dyn_tables_lock();
+        for(size_t i = 0; i < COUNT_OF(dyn_chrs); i++) {
+            if(dyn_chrs[i].inst == char_instance) dyn_chrs[i].inst = NULL;
         }
-        free((void*)char_instance->characteristic);
-        return;
-    }
-
-    tBleStatus status = aci_gatt_del_char(svc_handle, char_instance->handle);
-    if(status) {
-        FURI_LOG_E(
-            TAG, "Failed to delete %s char: %d", char_instance->characteristic->name, status);
-        ble_gatt_strict_crash("Failed to delete characteristic");
+        dyn_tables_unlock();
+    } else {
+        shim_ref_take(char_instance->handle, true);
     }
     free((void*)char_instance->characteristic);
 }
@@ -413,6 +337,7 @@ bool ble_gatt_characteristic_update(
     uint16_t svc_handle,
     BleGattCharacteristicInstance* char_instance,
     const void* source) {
+    UNUSED(svc_handle);
     furi_check(char_instance);
     const BleGattCharacteristicParams* char_descriptor = char_instance->characteristic;
     FURI_LOG_D(TAG, "Updating %s char", char_descriptor->name);
@@ -434,16 +359,11 @@ bool ble_gatt_characteristic_update(
         release_data = char_descriptor->data.callback.fn(context, &char_data, &char_data_size);
     }
 
-    int dyn_chr_id = shim ? dyn_chr_find(char_instance) : -1;
+    bool ok = true;
+    int dyn_chr_id = dyn_chr_find(char_instance);
     if(dyn_chr_id >= 0) {
-        bool ok = dyn_gatt_char_set_value(dyn_chr_id, char_data, char_data_size);
-        if(release_data) {
-            free((void*)char_data);
-        }
-        return !ok;
-    }
-
-    if(shim) {
+        ok = dyn_gatt_char_set_value(dyn_chr_id, char_data, char_data_size);
+    } else if(shim) {
         uint16_t uuid16 =
             char_descriptor->uuid_type == UUID_TYPE_16 ? char_descriptor->uuid.Char_UUID_16 : 0;
         shim->on_update(
@@ -452,34 +372,19 @@ bool ble_gatt_characteristic_update(
             char_data,
             char_data_size,
             shim->context);
-        if(release_data) {
-            free((void*)char_data);
-        }
-        return false;
     }
-
-    tBleStatus result;
-    size_t retries_left = 1000;
-    do {
-        retries_left--;
-        result = aci_gatt_update_char_value(
-            svc_handle, char_instance->handle, 0, char_data_size, char_data);
-        if(result == BLE_STATUS_INSUFFICIENT_RESOURCES) {
-            FURI_LOG_W(TAG, "Insufficient resources for %s characteristic", char_descriptor->name);
-            furi_delay_ms(1);
-        }
-    } while(result == BLE_STATUS_INSUFFICIENT_RESOURCES && retries_left);
-
     if(release_data) {
         free((void*)char_data);
     }
+    return !ok;
+}
 
-    if(result != BLE_STATUS_SUCCESS) {
-        FURI_LOG_E(TAG, "Failed updating %s characteristic: %d", char_descriptor->name, result);
-        ble_gatt_strict_crash("Failed to update characteristic");
-    }
-
-    return result != BLE_STATUS_SUCCESS;
+bool ble_gatt_host_shim_set_value(
+    const BleGattCharacteristicInstance* char_instance,
+    const uint8_t* data,
+    uint16_t len) {
+    int chr_id = dyn_chr_find(char_instance);
+    return chr_id >= 0 && dyn_gatt_char_set_value(chr_id, data, len);
 }
 
 bool ble_gatt_service_add(
@@ -488,64 +393,47 @@ bool ble_gatt_service_add(
     uint8_t Service_Type,
     uint8_t Max_Attribute_Records,
     uint16_t* Service_Handle) {
-    if(shim) {
-        *Service_Handle = shim_alloc_handle();
-        if(Service_UUID_Type == UUID_TYPE_16 &&
-           Service_UUID->Service_UUID_16 == HUMAN_INTERFACE_DEVICE_SERVICE_UUID) {
-            shim_hid_handle = *Service_Handle;
-        }
-        if(shim_service_is_static(Service_UUID_Type, Service_UUID)) return true;
+    UNUSED(Max_Attribute_Records);
+    // No host: the radio is missing or failed to start
+    if(!shim) return false;
 
-        DynGattUuid uuid;
-        dyn_uuid(&uuid, Service_UUID_Type, Service_UUID);
-        int svc_id =
-            dyn_gatt_service_add(&uuid, Service_Type != SECONDARY_SERVICE, DYN_GATT_OWNER_SHIM);
-        if(svc_id < 0) return false;
-        dyn_tables_lock();
-        for(size_t i = 0; i < COUNT_OF(dyn_svcs); i++) {
-            if(!dyn_svcs[i].handle) {
-                dyn_svcs[i].handle = *Service_Handle;
-                dyn_svcs[i].svc_id = svc_id;
-                break;
-            }
-        }
-        dyn_tables_unlock();
-        return true;
+    *Service_Handle = shim_alloc_handle();
+    if(Service_UUID_Type == UUID_TYPE_16 &&
+       Service_UUID->Service_UUID_16 == HUMAN_INTERFACE_DEVICE_SERVICE_UUID) {
+        shim_hid_handle = *Service_Handle;
     }
+    if(shim_service_is_static(Service_UUID_Type, Service_UUID)) return true;
 
-    tBleStatus result = aci_gatt_add_service(
-        Service_UUID_Type, Service_UUID, Service_Type, Max_Attribute_Records, Service_Handle);
-    if(result) {
-        FURI_LOG_E(TAG, "Failed to add service: %x", result);
-        ble_gatt_strict_crash("Failed to add service");
+    DynGattUuid uuid;
+    dyn_uuid(&uuid, Service_UUID_Type, Service_UUID);
+    int svc_id =
+        dyn_gatt_service_add(&uuid, Service_Type != SECONDARY_SERVICE, DYN_GATT_OWNER_SHIM);
+    if(svc_id < 0) return false;
+    dyn_tables_lock();
+    for(size_t i = 0; i < COUNT_OF(dyn_svcs); i++) {
+        if(!dyn_svcs[i].handle) {
+            dyn_svcs[i].handle = *Service_Handle;
+            dyn_svcs[i].svc_id = svc_id;
+            break;
+        }
     }
-
-    return result == BLE_STATUS_SUCCESS;
+    dyn_tables_unlock();
+    return true;
 }
 
 bool ble_gatt_service_delete(uint16_t svc_handle) {
-    if(shim) {
-        if(svc_handle == shim_hid_handle) shim_hid_handle = 0;
-        int svc_id = dyn_svc_find(svc_handle);
-        if(svc_id < 0) return true;
-        dyn_gatt_service_remove(svc_id);
-        dyn_tables_lock();
-        for(size_t i = 0; i < COUNT_OF(dyn_svcs); i++) {
-            if(dyn_svcs[i].handle == svc_handle) dyn_svcs[i].handle = 0;
-        }
-        for(size_t i = 0; i < COUNT_OF(dyn_chrs); i++) {
-            if(dyn_chrs[i].inst && dyn_gatt_char_service(dyn_chrs[i].chr_id) == svc_id)
-                dyn_chrs[i].inst = NULL;
-        }
-        dyn_tables_unlock();
-        return true;
+    if(svc_handle == shim_hid_handle) shim_hid_handle = 0;
+    int svc_id = dyn_svc_find(svc_handle);
+    if(svc_id < 0) return true;
+    dyn_gatt_service_remove(svc_id);
+    dyn_tables_lock();
+    for(size_t i = 0; i < COUNT_OF(dyn_svcs); i++) {
+        if(dyn_svcs[i].handle == svc_handle) dyn_svcs[i].handle = 0;
     }
-
-    tBleStatus result = aci_gatt_del_service(svc_handle);
-    if(result) {
-        FURI_LOG_E(TAG, "Failed to delete service: %x", result);
-        ble_gatt_strict_crash("Failed to delete service");
+    for(size_t i = 0; i < COUNT_OF(dyn_chrs); i++) {
+        if(dyn_chrs[i].inst && dyn_gatt_char_service(dyn_chrs[i].chr_id) == svc_id)
+            dyn_chrs[i].inst = NULL;
     }
-
-    return result == BLE_STATUS_SUCCESS;
+    dyn_tables_unlock();
+    return true;
 }

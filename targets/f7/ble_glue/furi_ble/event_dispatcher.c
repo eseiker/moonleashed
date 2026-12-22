@@ -42,8 +42,7 @@ BleEventFlowStatus ble_event_dispatcher_process_event(void* payload) {
     /* Now, decide on a flow control action based on results of all handlers */
     switch(ack_status) {
     case BleEventNotAck:
-        /* The event has NOT been managed yet. Pass to app for processing */
-        return ble_event_app_notification(payload);
+        return BleEventFlowEnable;
     case BleEventAckFlowEnable:
         return BleEventFlowEnable;
     case BleEventAckFlowDisable:
@@ -58,13 +57,6 @@ void ble_event_dispatcher_init(void) {
         GapSvcEventHandlerList_init(handlers);
         initialized = true;
     }
-}
-
-void ble_event_dispatcher_reset(void) {
-    furi_check(initialized);
-    furi_check(GapSvcEventHandlerList_size(handlers) == 0);
-
-    GapSvcEventHandlerList_clear(handlers);
 }
 
 GapSvcEventHandler*

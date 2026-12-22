@@ -12,7 +12,6 @@
 
 #include <dialogs/dialogs.h>
 #include <power/power_service/power.h>
-#include <rpc/rpc.h>
 #include <notification/notification.h>
 #include <storage/storage.h>
 
@@ -28,7 +27,6 @@ typedef enum {
     BtMessageTypeUpdateBatteryLevel,
     BtMessageTypeUpdatePowerState,
     BtMessageTypePinCodeShow,
-    BtMessageTypeKeysStorageUpdated,
     BtMessageTypeSetProfile,
     BtMessageTypeDisconnect,
     BtMessageTypeForgetBondedDevices,
@@ -36,11 +34,6 @@ typedef enum {
     BtMessageTypeSetSettings,
     BtMessageTypeReloadKeysSettings,
 } BtMessageType;
-
-typedef struct {
-    uint8_t* start_address;
-    uint16_t size;
-} BtKeyStorageUpdateData;
 
 typedef union {
     uint32_t pin_code;
@@ -51,7 +44,6 @@ typedef union {
         FuriHalBleProfileParams params;
     } profile;
     FuriHalBleProfileParams profile_params;
-    BtKeyStorageUpdateData key_storage_data;
     BtSettings* settings;
     const BtSettings* csettings;
 } BtMessageData;
@@ -65,9 +57,6 @@ typedef struct {
 } BtMessage;
 
 struct Bt {
-    uint8_t* bt_keys_addr_start;
-    uint16_t bt_keys_size;
-    uint16_t max_packet_size;
     BtSettings bt_settings;
     BtKeysStorage* keys_storage;
     BtStatus status;
@@ -82,29 +71,12 @@ struct Bt {
     DialogsApp* dialogs;
     DialogMessage* dialog_message;
     Power* power;
-    Rpc* rpc;
-    RpcSession* rpc_session;
-    FuriEventFlag* rpc_event;
-    FuriEventFlag* api_event;
     BtStatusChangedCallback status_changed_cb;
     void* status_changed_ctx;
-    uint32_t pin;
     bool suppress_pin_screen;
-    // NimBLE host on CPU1, for radios without a CPU2 host
+    // The NimBLE host is up
     bool nimble_active;
     bool nimble_pin_shown;
     // current_profile was started by an app profile template
     bool nimble_profile_started;
 };
-
-/** Open a new RPC connection
- *
- * @param bt                    Bt instance
- */
-void bt_open_rpc_connection(Bt* bt);
-
-/** Close the active RPC connection
- *
- * @param bt                    Bt instance
- */
-void bt_close_rpc_connection(Bt* bt);

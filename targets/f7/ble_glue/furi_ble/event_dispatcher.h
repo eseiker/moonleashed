@@ -30,13 +30,7 @@ typedef struct GapEventHandler GapSvcEventHandler;
 /* To be called once at BLE system startup */
 void ble_event_dispatcher_init(void);
 
-/* To be called at stack reset - ensures that all handlers are unregistered */
-void ble_event_dispatcher_reset(void);
-
 BleEventFlowStatus ble_event_dispatcher_process_event(void* payload);
-
-/* Final handler for event not ack'd by services - to be implemented by app */
-BleEventFlowStatus ble_event_app_notification(void* pckt);
 
 /* Add a handler to the list of handlers */
 FURI_WARN_UNUSED GapSvcEventHandler*

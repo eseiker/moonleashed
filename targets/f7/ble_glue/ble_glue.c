@@ -225,25 +225,6 @@ bool ble_glue_wait_for_c2_start(int32_t timeout_ms) {
     return true;
 }
 
-bool ble_glue_start(void) {
-    furi_check(ble_glue);
-
-    if(ble_glue->status != BleGlueStatusC2Started) {
-        return false;
-    }
-
-    if(!ble_app_init()) {
-        FURI_LOG_E(TAG, "Radio stack startup failed");
-        ble_glue->status = BleGlueStatusRadioStackMissing;
-        ble_app_deinit();
-        return false;
-    }
-
-    FURI_LOG_I(TAG, "Radio stack started");
-    ble_glue->status = BleGlueStatusRadioStackRunning;
-    return true;
-}
-
 void ble_glue_stop(void) {
     furi_check(ble_glue);
 

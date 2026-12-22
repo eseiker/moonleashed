@@ -5,17 +5,14 @@
 #include <core/log.h>
 
 #include <interface/patterns/ble_thread/tl/shci_tl.h>
-#include <interface/patterns/ble_thread/tl/hci_tl.h>
 
 #define TAG "BleEvt"
 
 #define BLE_EVENT_THREAD_FLAG_SHCI_EVENT  (1UL << 0)
-#define BLE_EVENT_THREAD_FLAG_HCI_EVENT   (1UL << 1)
-#define BLE_EVENT_THREAD_FLAG_KILL_THREAD (1UL << 2)
+#define BLE_EVENT_THREAD_FLAG_KILL_THREAD (1UL << 1)
 
-#define BLE_EVENT_THREAD_FLAG_ALL                                         \
-    (BLE_EVENT_THREAD_FLAG_SHCI_EVENT | BLE_EVENT_THREAD_FLAG_HCI_EVENT | \
-     BLE_EVENT_THREAD_FLAG_KILL_THREAD)
+#define BLE_EVENT_THREAD_FLAG_ALL \
+    (BLE_EVENT_THREAD_FLAG_SHCI_EVENT | BLE_EVENT_THREAD_FLAG_KILL_THREAD)
 
 static FuriThread* event_thread = NULL;
 
@@ -31,12 +28,6 @@ static int32_t ble_event_thread(void* context) {
             FURI_LOG_W(TAG, "shci_user_evt_proc");
 #endif
             shci_user_evt_proc();
-        }
-        if(flags & BLE_EVENT_THREAD_FLAG_HCI_EVENT) {
-#ifdef FURI_BLE_EXTRA_LOG
-            FURI_LOG_W(TAG, "hci_user_evt_proc");
-#endif
-            hci_user_evt_proc();
         }
     }
 
@@ -55,20 +46,6 @@ void shci_notify_asynch_evt(void* pdata) {
     FuriThreadId thread_id = furi_thread_get_id(event_thread);
     furi_assert(thread_id);
     furi_thread_flags_set(thread_id, BLE_EVENT_THREAD_FLAG_SHCI_EVENT);
-}
-
-void hci_notify_asynch_evt(void* pdata) {
-    UNUSED(pdata);
-    if(!event_thread) {
-#ifdef FURI_BLE_EXTRA_LOG
-        FURI_LOG_E(TAG, "hci: event_thread is NULL");
-#endif
-        return;
-    }
-
-    FuriThreadId thread_id = furi_thread_get_id(event_thread);
-    furi_assert(thread_id);
-    furi_thread_flags_set(thread_id, BLE_EVENT_THREAD_FLAG_HCI_EVENT);
 }
 
 void ble_event_thread_stop(void) {
