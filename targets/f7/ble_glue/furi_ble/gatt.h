@@ -105,6 +105,10 @@ bool ble_gatt_service_add(
 
 bool ble_gatt_service_delete(uint16_t svc_handle);
 
+/* Upstream declares raw ACI ble_gatt_client_* procedures here. They need a BLE
+ * host on CPU2, which the HCILayer radio lacks, and one shares its name with
+ * the NimBLE client in gatt_client.h. Left out on purpose. */
+
 #ifdef __cplusplus
 }
 #endif
